@@ -1,0 +1,17 @@
+{
+  "android": {
+    "allowMixedContent": false
+  },
+  "appId": "com.yinthu.myanmarlive",
+  "appName": "Myanmar Live",
+  "backgroundColor": "#04150e",
+  "server": {
+    "androidScheme": "https"
+  },
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
