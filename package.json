@@ -1,0 +1,20 @@
+{
+  "author": "",
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/core": "^6.2.4"
+  },
+  "description": "Myanmar Live \u2014 Myanmar 2D live results, history and statistics. Capacitor Android app.",
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.4"
+  },
+  "keywords": [],
+  "license": "ISC",
+  "name": "myanmar-live",
+  "scripts": {
+    "open:android": "cap open android",
+    "serve": "npx --yes serve www",
+    "sync": "cap sync android"
+  },
+  "version": "1.0.0"
+}
