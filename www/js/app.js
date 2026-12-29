@@ -253,7 +253,7 @@ function renderKeys() {
 }
 
 /* ---------- tabs ---------- */
-var TABS = ['today', 'history', 'keys'];
+var TABS = ['today', 'history', 'keys', 'chat'];
 function selectTab(name) {
   TABS.forEach(function (t) {
     document.getElementById('tab-' + t).classList.toggle('active', t === name);
@@ -263,6 +263,8 @@ function selectTab(name) {
   });
   document.getElementById('tabPill').style.transform =
     'translateX(' + (TABS.indexOf(name) * 100) + '%)';
+  if (name === 'chat') { chatUpdateNameUi(); chatStartPolling(); }
+  else if (typeof chatStopPolling === 'function') chatStopPolling();
 }
 document.querySelectorAll('.tabbar .tab').forEach(function (b) {
   b.addEventListener('click', function () { selectTab(b.dataset.tab); });
@@ -279,3 +281,166 @@ setInterval(function () { render(true); }, 1000);
 setInterval(function () {
   if (marketOpen(yangonNow()) || Date.now() - state.fetchedAt > 120000) refresh();
 }, 15000);
+
+/* ---------- chat (Supabase REST, polling) ---------- */
+var SB_URL = 'https://vukqvhkykmftaaqlnyda.supabase.co';
+var SB_KEY = 'sb_publishable_7TqA0qZsclLxAZjCEAalEA_oBibcN8V';
+var CHAT_NAME_KEY = 'myanmar-live-chat-name';
+var chat = { name: '', lastId: 0, seen: {}, loaded: false, timer: null, sending: false };
+try { chat.name = (localStorage.getItem(CHAT_NAME_KEY) || '').slice(0, 30); } catch (e) { /* ignore */ }
+
+function sbRequest(method, path, body) {
+  var url = SB_URL + path;
+  var headers = {
+    'apikey': SB_KEY,
+    'Authorization': 'Bearer ' + SB_KEY,
+    'Content-Type': 'application/json'
+  };
+  if (method === 'POST') headers['Prefer'] = 'return=representation';
+  var cap = window.Capacitor;
+  if (cap && cap.isNativePlatform && cap.isNativePlatform() &&
+      cap.Plugins && cap.Plugins.CapacitorHttp) {
+    return cap.Plugins.CapacitorHttp.request({
+      method: method, url: url, headers: headers,
+      data: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      if (r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
+      return typeof r.data === 'string' ? (r.data ? JSON.parse(r.data) : null) : r.data;
+    });
+  }
+  return fetch(url, {
+    method: method, headers: headers,
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.status === 204 ? null : r.json();
+  });
+}
+
+function chatTime(iso) {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Yangon', hour: '2-digit', minute: '2-digit', hour12: false
+    }).format(new Date(iso));
+  } catch (e) { return ''; }
+}
+
+function chatScrollBottom() {
+  var el = document.getElementById('chatMessages');
+  el.scrollTop = el.scrollHeight;
+}
+
+function chatAppend(rows) {
+  var el = document.getElementById('chatMessages');
+  var empty = el.querySelector('.empty');
+  if (empty && rows.length) empty.remove();
+  var added = 0;
+  rows.forEach(function (m) {
+    if (!m || chat.seen[m.id]) return;
+    chat.seen[m.id] = true;
+    if (m.id > chat.lastId) chat.lastId = m.id;
+    var own = chat.name && m.name === chat.name;
+    var div = document.createElement('div');
+    div.className = 'msg ' + (own ? 'own' : 'other');
+    div.innerHTML = '<div class="m-meta"><span class="m-name">' + esc(m.name) +
+      '</span><span class="m-time">' + esc(chatTime(m.created_at)) + '</span></div>' +
+      '<div class="m-text">' + esc(m.text) + '</div>';
+    el.appendChild(div);
+    added++;
+  });
+  if (added) chatScrollBottom();
+  return added;
+}
+
+function chatSetStatus(t) {
+  document.getElementById('chatStatus').textContent = t || '';
+}
+
+function chatLoad() {
+  var path = chat.loaded
+    ? '/rest/v1/messages?select=id,name,text,created_at&id=gt.' + chat.lastId + '&order=id.asc&limit=100'
+    : '/rest/v1/messages?select=id,name,text,created_at&order=id.desc&limit=100';
+  return sbRequest('GET', path).then(function (rows) {
+    if (!Array.isArray(rows)) rows = [];
+    if (!chat.loaded) {
+      rows = rows.slice().reverse();
+      chat.loaded = true;
+      if (!rows.length) {
+        document.getElementById('chatMessages').innerHTML =
+          '<p class="empty">စကားပြောသူ မရှိသေးပါ — ပထမဆုံး ရေးလိုက်ပါ</p>';
+      }
+    }
+    chatAppend(rows);
+    chatSetStatus('');
+  }).catch(function () {
+    chatSetStatus('အင်တာနက် မရပါ — ပြန်ကြိုးစားနေသည်');
+  });
+}
+
+function chatStartPolling() {
+  chatLoad();
+  if (!chat.timer) chat.timer = setInterval(chatLoad, 4000);
+}
+function chatStopPolling() {
+  if (chat.timer) { clearInterval(chat.timer); chat.timer = null; }
+}
+
+function chatUpdateNameUi() {
+  document.getElementById('chatNameBtn').textContent =
+    chat.name ? chat.name + ' ✎' : 'နာမည် ထည့်ပါ';
+  document.getElementById('chatNameForm').hidden = !!chat.name;
+  if (!chat.name && document.getElementById('tab-chat').classList.contains('active')) {
+    document.getElementById('chatNameInput').focus();
+  }
+}
+
+document.getElementById('chatNameBtn').addEventListener('click', function () {
+  var form = document.getElementById('chatNameForm');
+  form.hidden = !form.hidden;
+  if (!form.hidden) {
+    document.getElementById('chatNameInput').value = chat.name;
+    document.getElementById('chatNameInput').focus();
+  }
+});
+document.getElementById('chatNameForm').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  var v = document.getElementById('chatNameInput').value.trim().slice(0, 30);
+  if (!v) return;
+  chat.name = v;
+  try { localStorage.setItem(CHAT_NAME_KEY, v); } catch (e) { /* ignore */ }
+  chatUpdateNameUi();
+  document.getElementById('chatInput').focus();
+});
+
+document.getElementById('chatForm').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  var input = document.getElementById('chatInput');
+  var text = input.value.trim().slice(0, 500);
+  if (!text || chat.sending) return;
+  if (!chat.name) { chatUpdateNameUi(); return; }
+  chat.sending = true;
+  var btn = document.getElementById('chatSendBtn');
+  btn.disabled = true;
+  sbRequest('POST', '/rest/v1/messages', { name: chat.name, text: text })
+    .then(function (rows) {
+      input.value = '';
+      if (Array.isArray(rows)) chatAppend(rows);
+      chatSetStatus('');
+    })
+    .catch(function () { chatSetStatus('ပို့မရပါ — အင်တာနက် စစ်ပြီး ပြန်ပို့ပါ'); })
+    .then(function () { chat.sending = false; btn.disabled = false; input.focus(); });
+});
+
+/* keep composer visible above the keyboard */
+['chatInput', 'chatNameInput'].forEach(function (id) {
+  var el = document.getElementById(id);
+  el.addEventListener('focus', function () {
+    document.body.classList.add('keyboard-open');
+    setTimeout(chatScrollBottom, 250);
+  });
+  el.addEventListener('blur', function () {
+    document.body.classList.remove('keyboard-open');
+  });
+});
+
+chatUpdateNameUi();
