@@ -56,6 +56,29 @@
     <div id="keysBody" class="keys-body"></div>
     <p class="disclaimer">စာရင်းအင်းသာ ဖြစ်ပြီး ပေါက်မည်ဟု အာမခံချက် မရှိပါ။</p>
   </section>
+
+  <!-- စကားပြော -->
+  <section id="tab-chat" class="screen">
+    <div class="chat-head">
+      <h2 class="section-title chat-title">စကားပြော</h2>
+      <button id="chatNameBtn" class="chat-name-btn" type="button"></button>
+    </div>
+    <form id="chatNameForm" class="card chat-name-form" hidden>
+      <label for="chatNameInput">နာမည်</label>
+      <div class="chat-name-row">
+        <input id="chatNameInput" type="text" maxlength="30" autocomplete="off"
+               placeholder="နာမည် ထည့်ပါ">
+        <button type="submit" class="chat-send-btn">သိမ်းမည်</button>
+      </div>
+    </form>
+    <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+    <p id="chatStatus" class="chat-status"></p>
+    <form id="chatForm" class="chat-composer">
+      <input id="chatInput" type="text" maxlength="500" autocomplete="off"
+             placeholder="စာရေးပါ...">
+      <button id="chatSendBtn" type="submit" class="chat-send-btn">ပို့မည်</button>
+    </form>
+  </section>
 </main>
 
 <nav class="tabbar" aria-label="Tabs">
@@ -63,6 +86,7 @@
   <button type="button" class="tab active" data-tab="today">ယနေ့</button>
   <button type="button" class="tab" data-tab="history">မှတ်တမ်း</button>
   <button type="button" class="tab" data-tab="keys">ခန့်မှန်း ကီး</button>
+  <button type="button" class="tab" data-tab="chat">စကားပြော</button>
 </nav>
 
 <script src="js/app.js"></script>
