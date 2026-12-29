@@ -128,7 +128,8 @@ function render(online) {
 
   var open = marketOpen(now);
   var badge = document.getElementById('marketBadge');
-  badge.textContent = open ? '● ဈေးဖွင့်နေသည်' : 'ဈေးပိတ်';
+  badge.innerHTML = '<span class="dot" aria-hidden="true"></span>' +
+    (open ? 'ဈေးဖွင့်နေသည်' : 'ဈေးပိတ်');
   badge.className = 'badge ' + (open ? 'open' : 'closed');
 
   var live = state.live && state.live.live ? state.live.live : null;
@@ -138,6 +139,7 @@ function render(online) {
   if (twod !== state.lastTwod) {
     numEl.textContent = twod;
     numEl.classList.remove('flip'); void numEl.offsetWidth; numEl.classList.add('flip');
+    setTimeout(function () { numEl.classList.remove('flip'); }, 500);
     state.lastTwod = twod;
   }
   numEl.classList.toggle('live', open && hasLive);
@@ -149,7 +151,8 @@ function render(online) {
   var nr = nextResult(now);
   var cd = document.getElementById('countdown');
   if (nr.today) {
-    cd.innerHTML = 'နောက်ရလဒ် <b>' + nr.label + '</b> အတွက် <b>' + fmtCountdown(nr.inSec) + '</b>';
+    cd.innerHTML = 'နောက်ရလဒ် <b>' + nr.label + '</b> အတွက် <b>' +
+      fmtCountdown(nr.inSec).replace(/:/g, '<span class="colon">:</span>') + '</b>';
   } else {
     cd.textContent = 'နောက်ရလဒ် — နောက်ဈေးဖွင့်ရက် ' + nr.label;
   }
